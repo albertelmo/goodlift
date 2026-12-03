@@ -798,15 +798,23 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
       });
     });
 
-  const cell = (label, amount) => `<span style="color:#666;">${label} <span style="color:#1976d2;">${formatNumber(amount)}원</span></span>`;
-  el.innerHTML = rows.map(row => `
-    <div style="display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:baseline;font-weight:600;padding:2px 0;">
-      <span style="color:#333;min-width:64px;">${escapeHtml(row.label)}</span>
+  const total = rows.reduce((sum, row) => ({
+    fixed: sum.fixed + row.fixed,
+    variable: sum.variable + row.variable,
+    salary: sum.salary + row.salary
+  }), { fixed: 0, variable: 0, salary: 0 });
+
+  const cell = (label, amount, color = '#1976d2') => `<span style="color:#666;">${label} <span style="color:${color};">${formatNumber(amount)}원</span></span>`;
+  const line = (label, row, extraStyle = '') => `
+    <div style="display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:baseline;font-weight:600;padding:2px 0;${extraStyle}">
+      <span style="color:#333;min-width:64px;">${escapeHtml(label)}</span>
       ${cell('고정지출', row.fixed)}
       ${cell('변동지출', row.variable)}
       ${cell('급여', row.salary)}
     </div>
-  `).join('');
+  `;
+  el.innerHTML = rows.map(row => line(row.label, row)).join('')
+    + line('합계', total, 'margin-top:4px;padding-top:4px;border-top:1px solid #c5d9f5;');
 }
 
 // 정산 렌더링
