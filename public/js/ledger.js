@@ -237,7 +237,7 @@ async function render(container) {
         <div id="ledger-sales-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;font-size:0.75rem;">
           <div style="text-align:center;padding:6px;color:#999;">데이터를 불러오는 중...</div>
         </div>
-        <div id="ledger-profit" style="margin-top:8px;padding:8px;background:#f0f7ff;border-radius:4px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:0.8rem;font-weight:600;">
+        <div id="ledger-profit" style="margin-top:8px;padding:8px;background:#f0f7ff;border-radius:4px;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px 18px;font-size:0.8rem;font-weight:600;">
           <span><span style="color:#666;">월 평균 매출: </span><span id="ledger-avg-sales-amount" style="color:#1976d2;">계산 중...</span></span>
           <span><span style="color:#666;">월 평균 지출: </span><span id="ledger-avg-expense-amount" style="color:#d32f2f;">계산 중...</span></span>
           <span><span style="color:#666;">이달 순익: </span><span id="ledger-profit-amount" style="color:#1976d2;">계산 중...</span></span>
@@ -811,12 +811,12 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
 
   const cell = (label, amount, color = '#1976d2') => `<span style="color:#666;">${label} <span style="color:${color};">${formatNumber(amount)}원</span></span>`;
   const line = (label, row, extraStyle = '') => `
-    <div style="display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:baseline;font-weight:600;padding:2px 0;${extraStyle}">
-      <span style="color:#333;min-width:64px;">${escapeHtml(label)}</span>
+    <div style="display:grid;grid-template-columns:88px repeat(4,max-content);justify-content:start;column-gap:16px;align-items:baseline;font-weight:600;padding:2px 0;${extraStyle}">
+      <span style="color:#333;">${escapeHtml(label)}</span>
       ${cell('고정지출', row.fixed)}
       ${cell('변동지출', row.variable)}
       ${cell('급여', row.salary)}
-      ${row.other != null ? cell('기타지출', row.other) : ''}
+      ${row.other != null ? cell('기타지출', row.other) : '<span></span>'}
     </div>
   `;
   el.innerHTML = rows.map(row => line(row.label, row)).join('')
