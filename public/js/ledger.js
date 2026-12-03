@@ -734,9 +734,8 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
     if (avgExpenseEl) avgExpenseEl.textContent = `${formatNumber(avgExpense)}원`;
     renderAvgCategoryBreakdown(monthCount, {
       fixed: yearlyFixedTotal,
-      variable: yearlyVariableTotal,
-      salary: yearlySalaryTotal,
-      other: yearlyOtherTotal
+      variable: yearlyVariableTotal + yearlyOtherTotal,
+      salary: yearlySalaryTotal
     }, trainerByMonth);
 
     const yearlyProfit = yearlySalesTotal - yearlyExpenseTotal;
@@ -786,8 +785,7 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
     label: '기본 장부',
     fixed: average(centerTotals.fixed),
     variable: average(centerTotals.variable),
-    salary: average(centerTotals.salary),
-    other: average(centerTotals.other)
+    salary: average(centerTotals.salary)
   }];
 
   [...trainerTotals.values()]
@@ -805,18 +803,16 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
   const total = rows.reduce((sum, row) => ({
     fixed: sum.fixed + row.fixed,
     variable: sum.variable + row.variable,
-    salary: sum.salary + row.salary,
-    other: sum.other + (row.other || 0)
-  }), { fixed: 0, variable: 0, salary: 0, other: 0 });
+    salary: sum.salary + row.salary
+  }), { fixed: 0, variable: 0, salary: 0 });
 
   const cell = (label, amount, color = '#1976d2') => `<span style="color:#666;">${label} <span style="color:${color};">${formatNumber(amount)}원</span></span>`;
   const line = (label, row, extraStyle = '') => `
-    <div style="display:grid;grid-template-columns:88px repeat(4,max-content);justify-content:start;column-gap:16px;align-items:baseline;font-weight:600;padding:2px 0;${extraStyle}">
+    <div style="display:grid;grid-template-columns:88px repeat(3,max-content);justify-content:start;column-gap:16px;align-items:baseline;font-weight:600;padding:2px 0;${extraStyle}">
       <span style="color:#333;">${escapeHtml(label)}</span>
       ${cell('고정지출', row.fixed)}
       ${cell('변동지출', row.variable)}
       ${cell('급여', row.salary)}
-      ${row.other != null ? cell('기타지출', row.other) : '<span></span>'}
     </div>
   `;
   el.innerHTML = rows.map(row => line(row.label, row)).join('')
