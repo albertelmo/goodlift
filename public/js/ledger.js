@@ -667,6 +667,7 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
     let yearlyFixedTotal = 0;
     let yearlyVariableTotal = 0;
     let yearlySalaryTotal = 0;
+    let yearlyOtherTotal = 0;
     
     // 올해 1월부터 현재 월까지 모든 데이터 가져오기
     const monthlyPromises = [];
@@ -716,6 +717,7 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
       const mealTotal = mealExpenses.reduce((sum, e) => sum + (parseInt(e.amount) || 0), 0);
       const purchaseTotal = purchaseExpenses.reduce((sum, e) => sum + (parseInt(e.amount) || 0), 0);
       const personalTotal = personalExpenses.reduce((sum, e) => sum + (parseInt(e.amount) || 0), 0);
+      yearlyOtherTotal += mealTotal + purchaseTotal + personalTotal;
       
       const yearMonth = `${currentYear}-${String(index + 1).padStart(2, '0')}`;
       const trainerMonthTotal = trainerByMonth[yearMonth]?.grandTotal || 0;
@@ -733,7 +735,8 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
     renderAvgCategoryBreakdown(monthCount, {
       fixed: yearlyFixedTotal,
       variable: yearlyVariableTotal,
-      salary: yearlySalaryTotal
+      salary: yearlySalaryTotal,
+      other: yearlyOtherTotal
     }, trainerByMonth);
 
     const yearlyProfit = yearlySalesTotal - yearlyExpenseTotal;
@@ -783,7 +786,8 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
     label: '기본 장부',
     fixed: average(centerTotals.fixed),
     variable: average(centerTotals.variable),
-    salary: average(centerTotals.salary)
+    salary: average(centerTotals.salary),
+    other: average(centerTotals.other)
   }];
 
   [...trainerTotals.values()]
@@ -801,8 +805,9 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
   const total = rows.reduce((sum, row) => ({
     fixed: sum.fixed + row.fixed,
     variable: sum.variable + row.variable,
-    salary: sum.salary + row.salary
-  }), { fixed: 0, variable: 0, salary: 0 });
+    salary: sum.salary + row.salary,
+    other: sum.other + (row.other || 0)
+  }), { fixed: 0, variable: 0, salary: 0, other: 0 });
 
   const cell = (label, amount, color = '#1976d2') => `<span style="color:#666;">${label} <span style="color:${color};">${formatNumber(amount)}원</span></span>`;
   const line = (label, row, extraStyle = '') => `
@@ -811,6 +816,7 @@ function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
       ${cell('고정지출', row.fixed)}
       ${cell('변동지출', row.variable)}
       ${cell('급여', row.salary)}
+      ${row.other != null ? cell('기타지출', row.other) : ''}
     </div>
   `;
   el.innerHTML = rows.map(row => line(row.label, row)).join('')
