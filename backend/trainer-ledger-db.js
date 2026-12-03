@@ -847,7 +847,7 @@ const getTrainerExpenseTotalsForMonth = async (month, trainers = []) => {
 
     const totalsByTrainer = {};
     usernames.forEach(username => {
-      totalsByTrainer[username] = 0;
+      totalsByTrainer[username] = { fixed: 0, variable: 0, salary: 0 };
     });
 
     if (usernames.length > 0) {
@@ -864,25 +864,31 @@ const getTrainerExpenseTotalsForMonth = async (month, trainers = []) => {
         pool.query(sumQuery('trainer_salaries'), [month, usernames])
       ]);
 
-      const addRows = (rows) => {
+      const addRows = (rows, key) => {
         rows.forEach(row => {
-          if (totalsByTrainer[row.trainer] !== undefined) {
-            totalsByTrainer[row.trainer] += parseInt(row.total, 10) || 0;
+          if (totalsByTrainer[row.trainer]) {
+            totalsByTrainer[row.trainer][key] += parseInt(row.total, 10) || 0;
           }
         });
       };
 
-      addRows(fixedResult.rows);
-      addRows(variableResult.rows);
-      addRows(salaryResult.rows);
+      addRows(fixedResult.rows, 'fixed');
+      addRows(variableResult.rows, 'variable');
+      addRows(salaryResult.rows, 'salary');
     }
 
     const trainerRows = trainerList
-      .map(t => ({
-        username: t.username,
-        name: t.name || t.username,
-        total: totalsByTrainer[t.username] || 0
-      }))
+      .map(t => {
+        const bucket = totalsByTrainer[t.username] || { fixed: 0, variable: 0, salary: 0 };
+        return {
+          username: t.username,
+          name: t.name || t.username,
+          fixed: bucket.fixed,
+          variable: bucket.variable,
+          salary: bucket.salary,
+          total: bucket.fixed + bucket.variable + bucket.salary
+        };
+      })
       .sort((a, b) => (a.name || a.username).localeCompare(b.name || b.username, 'ko'));
 
     const grandTotal = trainerRows.reduce((sum, t) => sum + t.total, 0);

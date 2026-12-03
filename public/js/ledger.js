@@ -242,6 +242,7 @@ async function render(container) {
           <span><span style="color:#666;">월 평균 지출: </span><span id="ledger-avg-expense-amount" style="color:#d32f2f;">계산 중...</span></span>
           <span><span style="color:#666;">이달 순익: </span><span id="ledger-profit-amount" style="color:#1976d2;">계산 중...</span></span>
           <span><span style="color:#666;">연간 순익: </span><span id="ledger-yearly-profit-amount" style="color:#1976d2;">계산 중...</span></span>
+          <div id="ledger-avg-category" style="flex-basis:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #c5d9f5;font-size:0.75rem;"></div>
         </div>
       </div>
       
@@ -663,6 +664,9 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
     const [currentYear, currentMonth] = currentYearMonth.split('-').map(Number);
     let yearlySalesTotal = 0;
     let yearlyExpenseTotal = 0;
+    let yearlyFixedTotal = 0;
+    let yearlyVariableTotal = 0;
+    let yearlySalaryTotal = 0;
     
     // 올해 1월부터 현재 월까지 모든 데이터 가져오기
     const monthlyPromises = [];
@@ -700,6 +704,9 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
       const fixedTotal = fixedExpenses.reduce((sum, e) => sum + (parseInt(e.amount) || 0), 0);
       const variableTotal = variableExpenses.reduce((sum, e) => sum + (parseInt(e.amount) || 0), 0);
       const salaryTotal = salaries.reduce((sum, s) => sum + (parseInt(s.amount) || 0), 0);
+      yearlyFixedTotal += fixedTotal;
+      yearlyVariableTotal += variableTotal;
+      yearlySalaryTotal += salaryTotal;
       
       // 식대, 구매, 개인지출 분리
       const mealExpenses = expenses.filter(e => e.expenseType === 'meal');
@@ -723,6 +730,11 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
     const avgExpenseEl = document.getElementById('ledger-avg-expense-amount');
     if (avgSalesEl) avgSalesEl.textContent = `${formatNumber(avgSales)}원`;
     if (avgExpenseEl) avgExpenseEl.textContent = `${formatNumber(avgExpense)}원`;
+    renderAvgCategoryBreakdown(monthCount, {
+      fixed: yearlyFixedTotal,
+      variable: yearlyVariableTotal,
+      salary: yearlySalaryTotal
+    }, trainerByMonth);
 
     const yearlyProfit = yearlySalesTotal - yearlyExpenseTotal;
     const profitFormatted = formatNumber(Math.abs(yearlyProfit));
@@ -737,7 +749,64 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
     const avgExpenseEl = document.getElementById('ledger-avg-expense-amount');
     if (avgSalesEl) avgSalesEl.textContent = '계산 실패';
     if (avgExpenseEl) avgExpenseEl.textContent = '계산 실패';
+    const categoryEl = document.getElementById('ledger-avg-category');
+    if (categoryEl) categoryEl.textContent = '계산 실패';
   }
+}
+
+function renderAvgCategoryBreakdown(monthCount, centerTotals, trainerByMonth) {
+  const el = document.getElementById('ledger-avg-category');
+  if (!el) return;
+
+  const average = (amount) => monthCount > 0 ? Math.round(amount / monthCount) : 0;
+  const trainerTotals = new Map();
+  Object.values(trainerByMonth || {}).forEach(monthResult => {
+    (monthResult.trainers || []).forEach(trainer => {
+      if (!trainer.username) return;
+      if (!trainerTotals.has(trainer.username)) {
+        trainerTotals.set(trainer.username, {
+          name: trainer.name || trainer.username,
+          fixed: 0,
+          variable: 0,
+          salary: 0
+        });
+      }
+      const row = trainerTotals.get(trainer.username);
+      row.fixed += parseInt(trainer.fixed, 10) || 0;
+      row.variable += parseInt(trainer.variable, 10) || 0;
+      row.salary += parseInt(trainer.salary, 10) || 0;
+      if (trainer.name) row.name = trainer.name;
+    });
+  });
+
+  const rows = [{
+    label: '기본 장부',
+    fixed: average(centerTotals.fixed),
+    variable: average(centerTotals.variable),
+    salary: average(centerTotals.salary)
+  }];
+
+  [...trainerTotals.values()]
+    .filter(trainer => trainer.fixed + trainer.variable + trainer.salary !== 0)
+    .sort((a, b) => trainerDisplayName(a.name).localeCompare(trainerDisplayName(b.name), 'ko'))
+    .forEach(trainer => {
+      rows.push({
+        label: trainerDisplayName(trainer.name),
+        fixed: average(trainer.fixed),
+        variable: average(trainer.variable),
+        salary: average(trainer.salary)
+      });
+    });
+
+  const cell = (label, amount) => `<span style="color:#666;">${label} <span style="color:#1976d2;">${formatNumber(amount)}원</span></span>`;
+  el.innerHTML = rows.map(row => `
+    <div style="display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:baseline;font-weight:600;padding:2px 0;">
+      <span style="color:#333;min-width:64px;">${escapeHtml(row.label)}</span>
+      ${cell('고정지출', row.fixed)}
+      ${cell('변동지출', row.variable)}
+      ${cell('급여', row.salary)}
+    </div>
+  `).join('');
 }
 
 // 정산 렌더링
