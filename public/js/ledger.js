@@ -237,11 +237,11 @@ async function render(container) {
         <div id="ledger-sales-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;font-size:0.75rem;">
           <div style="text-align:center;padding:6px;color:#999;">데이터를 불러오는 중...</div>
         </div>
-        <div id="ledger-profit" style="margin-top:8px;padding:8px;background:#f0f7ff;border-radius:4px;text-align:center;font-size:0.8rem;font-weight:600;">
-          <span style="color:#666;">월순익: </span>
-          <span id="ledger-profit-amount" style="color:#1976d2;">계산 중...</span>
-          <span style="color:#666;margin-left:20px;">연간순익: </span>
-          <span id="ledger-yearly-profit-amount" style="color:#1976d2;">계산 중...</span>
+        <div id="ledger-profit" style="margin-top:8px;padding:8px;background:#f0f7ff;border-radius:4px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:0.8rem;font-weight:600;">
+          <span><span style="color:#666;">월 평균 매출: </span><span id="ledger-avg-sales-amount" style="color:#1976d2;">계산 중...</span></span>
+          <span><span style="color:#666;">월 평균 지출: </span><span id="ledger-avg-expense-amount" style="color:#d32f2f;">계산 중...</span></span>
+          <span><span style="color:#666;">이달 순익: </span><span id="ledger-profit-amount" style="color:#1976d2;">계산 중...</span></span>
+          <span><span style="color:#666;">연간 순익: </span><span id="ledger-yearly-profit-amount" style="color:#1976d2;">계산 중...</span></span>
         </div>
       </div>
       
@@ -716,7 +716,14 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
       yearlyExpenseTotal += monthExpenseTotal;
     });
     
-    // 연간순익 계산
+    const monthCount = currentMonth;
+    const avgSales = monthCount > 0 ? Math.round(yearlySalesTotal / monthCount) : 0;
+    const avgExpense = monthCount > 0 ? Math.round(yearlyExpenseTotal / monthCount) : 0;
+    const avgSalesEl = document.getElementById('ledger-avg-sales-amount');
+    const avgExpenseEl = document.getElementById('ledger-avg-expense-amount');
+    if (avgSalesEl) avgSalesEl.textContent = `${formatNumber(avgSales)}원`;
+    if (avgExpenseEl) avgExpenseEl.textContent = `${formatNumber(avgExpense)}원`;
+
     const yearlyProfit = yearlySalesTotal - yearlyExpenseTotal;
     const profitFormatted = formatNumber(Math.abs(yearlyProfit));
     const sign = yearlyProfit >= 0 ? '+' : '-';
@@ -726,6 +733,10 @@ async function renderYearlyProfit(currentYearMonth, centerOrder) {
   } catch (error) {
     console.error('연간순익 계산 오류:', error);
     yearlyProfitEl.textContent = '계산 실패';
+    const avgSalesEl = document.getElementById('ledger-avg-sales-amount');
+    const avgExpenseEl = document.getElementById('ledger-avg-expense-amount');
+    if (avgSalesEl) avgSalesEl.textContent = '계산 실패';
+    if (avgExpenseEl) avgExpenseEl.textContent = '계산 실패';
   }
 }
 
@@ -2294,7 +2305,7 @@ async function loadTrainerLedger(trainerUsername) {
         <!-- 고정지출 -->
         <div style="flex:1;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h4 style="margin:0;color:#1976d2;font-size:0.9rem;">고정지출</h4>
+            <h4 style="margin:0;color:#1976d2;font-size:0.9rem;">고정지출 <span style="color:#666;font-size:0.85rem;font-weight:normal;">(합계: ${formatNumber(fixedTotal)}원)</span></h4>
             <button id="ledger-trainer-fixed-add-btn" style="background:#4caf50;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.75rem;">추가</button>
           </div>
           <div id="ledger-trainer-fixed-list" style="background:#fff;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;min-height:200px;">
@@ -2305,7 +2316,7 @@ async function loadTrainerLedger(trainerUsername) {
         <!-- 변동지출 -->
         <div style="flex:1;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h4 style="margin:0;color:#1976d2;font-size:0.9rem;">변동지출</h4>
+            <h4 style="margin:0;color:#1976d2;font-size:0.9rem;">변동지출 <span style="color:#666;font-size:0.85rem;font-weight:normal;">(합계: ${formatNumber(variableTotal)}원)</span></h4>
             <button id="ledger-trainer-variable-add-btn" style="background:#4caf50;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.75rem;">추가</button>
           </div>
           <div id="ledger-trainer-variable-list" style="background:#fff;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;min-height:200px;">
@@ -2316,7 +2327,7 @@ async function loadTrainerLedger(trainerUsername) {
         <!-- 급여 -->
         <div style="flex:1;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h4 style="margin:0;color:#1976d2;font-size:0.9rem;">급여</h4>
+            <h4 style="margin:0;color:#1976d2;font-size:0.9rem;">급여 <span style="color:#666;font-size:0.85rem;font-weight:normal;">(합계: ${formatNumber(salaryTotal)}원)</span></h4>
             <button id="ledger-trainer-salary-add-btn" style="background:#4caf50;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.75rem;">추가</button>
           </div>
           <div id="ledger-trainer-salary-list" style="background:#fff;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;min-height:200px;">

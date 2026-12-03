@@ -429,10 +429,18 @@ function renderExpenseSummary(fixedExpenses, variableExpenses, salaries) {
   `).join('');
 }
 
+function setTrainerSectionTotal(titleId, label, items) {
+  const titleEl = document.getElementById(titleId);
+  if (!titleEl) return;
+  const total = (items || []).reduce((sum, item) => sum + (parseInt(item.amount) || 0), 0);
+  titleEl.innerHTML = `${label} <span style="color:#666;font-size:0.85rem;font-weight:normal;">(합계: ${formatNumber(total)}원)</span>`;
+}
+
 // 고정지출 렌더링
 function renderFixedExpenses(expenses) {
   const listEl = document.getElementById('trainer-ledger-fixed-list');
   if (!listEl) return;
+  setTrainerSectionTotal('trainer-ledger-fixed-title', '고정지출', expenses);
   
   if (expenses.length === 0) {
     listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#999;font-size:0.75rem;">등록된 고정지출이 없습니다.</div>';
@@ -479,6 +487,7 @@ function renderFixedExpenses(expenses) {
 function renderVariableExpenses(expenses) {
   const listEl = document.getElementById('trainer-ledger-variable-list');
   if (!listEl) return;
+  setTrainerSectionTotal('trainer-ledger-variable-title', '변동지출', expenses);
   
   if (expenses.length === 0) {
     listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#999;font-size:0.75rem;">등록된 변동지출이 없습니다.</div>';
@@ -525,6 +534,7 @@ function renderVariableExpenses(expenses) {
 function renderSalaries(salaries) {
   const listEl = document.getElementById('trainer-ledger-salary-list');
   if (!listEl) return;
+  setTrainerSectionTotal('trainer-ledger-salary-title', '급여', salaries);
   
   if (salaries.length === 0) {
     listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#999;font-size:0.75rem;">등록된 급여가 없습니다.</div>';
