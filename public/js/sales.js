@@ -1027,6 +1027,7 @@ async function showManagerDetailModal(root, yearMonth, managerPaymentTotal) {
 
 // 매출 수정 모달 열기
 function openSalesEditModal(root, saleData) {
+  editModalRoot = root;
   const modal = document.getElementById('sales-edit-modal');
   const modalBg = document.getElementById('sales-edit-modal-bg');
   const form = document.getElementById('sales-edit-form');
@@ -1077,11 +1078,12 @@ function openSalesEditModal(root, saleData) {
   modalBg.style.display = 'block';
 }
 
-// 모달 이벤트 리스너 설정 (한 번만 실행)
+// 수정 모달은 매출/매출2가 함께 쓴다. 버튼을 누를 때의 탭을 기준으로 요청한다.
+let editModalRoot = null;
 let modalSetupDone = false;
 
 function setupEditModal(root) {
-  if (modalSetupDone) return; // 이미 설정되었으면 스킵
+  if (modalSetupDone) return;
   modalSetupDone = true;
   
   const modal = document.getElementById('sales-edit-modal');
@@ -1138,7 +1140,7 @@ function setupEditModal(root) {
     };
     
     try {
-      const res = await fetch(`${apiFor(root)}/${saleId}`, {
+      const res = await fetch(`${apiFor(editModalRoot)}/${saleId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -1154,7 +1156,7 @@ function setupEditModal(root) {
           modal.style.display = 'none';
           modalBg.style.display = 'none';
           // 데이터 새로고침
-          loadMonthDetail(root, stateFor(root).yearMonth);
+          loadMonthDetail(editModalRoot, stateFor(editModalRoot).yearMonth);
         }, 1000);
       } else {
         resultEl.style.color = '#dc3545';
@@ -1177,7 +1179,7 @@ function setupEditModal(root) {
     }
     
     try {
-      const res = await fetch(`${apiFor(root)}/${saleId}`, {
+      const res = await fetch(`${apiFor(editModalRoot)}/${saleId}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -1193,7 +1195,7 @@ function setupEditModal(root) {
           modal.style.display = 'none';
           modalBg.style.display = 'none';
           // 데이터 새로고침
-          loadMonthDetail(root, stateFor(root).yearMonth);
+          loadMonthDetail(editModalRoot, stateFor(editModalRoot).yearMonth);
         }, 1000);
       } else {
         resultEl.style.color = '#dc3545';
@@ -1207,8 +1209,11 @@ function setupEditModal(root) {
   };
 }
 
+let addModalRoot = null;
+
 // 매출 추가 모달 열기
 function openSalesAddModal(root) {
+  addModalRoot = root;
   const modal = document.getElementById('sales-add-modal');
   const modalBg = document.getElementById('sales-add-modal-bg');
   const form = document.getElementById('sales-add-form');
@@ -1294,7 +1299,7 @@ function setupAddModal(root) {
     };
     
     try {
-      const res = await fetch(apiFor(root), {
+      const res = await fetch(apiFor(addModalRoot), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -1314,7 +1319,7 @@ function setupAddModal(root) {
           form.reset();
           resultEl.textContent = '';
           // 데이터 새로고침
-          loadMonthDetail(root, stateFor(root).yearMonth);
+          loadMonthDetail(addModalRoot, stateFor(addModalRoot).yearMonth);
         }, 1000);
       } else {
         resultEl.style.color = '#dc3545';

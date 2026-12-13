@@ -413,7 +413,7 @@ const updateSale = async (id, saleData) => {
 // 매출 내역 삭제
 const deleteSale = async (id) => {
   try {
-    const query = 'DELETE FROM sales22 WHERE id = $1 RETURNING id, member_name, amount';
+    const query = 'DELETE FROM sales2 WHERE id = $1 RETURNING id, member_name, amount';
     const result = await pool.query(query, [id]);
     
     if (result.rows.length === 0) {
@@ -430,7 +430,7 @@ const deleteSale = async (id) => {
 // 매출 내역 전체 삭제
 const deleteAllSales = async () => {
   try {
-    const query = 'DELETE FROM sales22 RETURNING id';
+    const query = 'DELETE FROM sales2 RETURNING id';
     const result = await pool.query(query);
     
     return {
