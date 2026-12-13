@@ -100,8 +100,19 @@ async function renderCalendar() {
     const processedSessions = sessions
       .filter(session => !suspendedUsernames.has(session.trainer))
       .map(session => processSession(session, members));
+    const trainersWithSessions = new Set(processedSessions.map(session => session.trainer));
+    const visibleTrainers = activeTrainers.filter(item => trainersWithSessions.has(item.username));
 
-    calendarWrap.innerHTML = renderGrid(activeTrainers, processedSessions);
+    if (!activeTrainers.length) {
+      calendarWrap.innerHTML = '<div class="adc-empty">표시할 트레이너가 없습니다.</div>';
+      return;
+    }
+    if (!visibleTrainers.length) {
+      calendarWrap.innerHTML = '<div class="adc-empty">이 날짜에 수업이 없습니다.</div>';
+      return;
+    }
+
+    calendarWrap.innerHTML = renderGrid(visibleTrainers, processedSessions);
     calendarWrap.querySelectorAll('.adc-session-card.adc-has-status').forEach(card => {
       card.onclick = () => card.focus();
     });
