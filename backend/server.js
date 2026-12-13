@@ -2315,7 +2315,11 @@ function enqueueAdminPushNotification({ category, action, title, body, url, meta
             const subscriptions = await adminPushSubscriptionsDB.getActiveSubscriptionsByUsernames(usernames);
             if (!subscriptions || subscriptions.length === 0) return;
             const payload = JSON.stringify({ title, body, url });
-            await sendPushToSubscriptions(subscriptions, payload);
+            const results = await sendPushToSubscriptions(subscriptions, payload);
+            const failed = results.filter(result => !result.ok);
+            if (failed.length > 0) {
+                console.error(`[Push] ${title} 전송 실패 ${failed.length}/${results.length}`, failed.map(result => result.error));
+            }
         } catch (error) {
             console.error(`[Push] ${title} 전송 오류:`, error);
         }
@@ -2477,10 +2481,16 @@ async function sendPushToSubscriptions(rows, payload) {
             await webpush.sendNotification(subscription, payload);
             results.push({ endpoint: subscription.endpoint, ok: true });
         } catch (error) {
-            if (error?.statusCode === 404 || error?.statusCode === 410) {
-                await pushSubscriptionsDB.deactivateByEndpoint(subscription.endpoint);
+            const statusCode = error?.statusCode;
+            if (statusCode === 404 || statusCode === 410) {
+                await Promise.all([
+                    pushSubscriptionsDB.deactivateByEndpoint(subscription.endpoint),
+                    adminPushSubscriptionsDB.deactivateByEndpoint(subscription.endpoint)
+                ]);
             }
-            results.push({ endpoint: subscription.endpoint, ok: false, error: error?.message || 'send 실패' });
+            const message = statusCode ? `status ${statusCode}` : (error?.message || 'send 실패');
+            console.error(`[Push] 구독 전송 실패: ${message}`);
+            results.push({ endpoint: subscription.endpoint, ok: false, error: message });
         }
     }
     return results;
@@ -2723,7 +2733,7 @@ app.post('/api/admin/push/settings', async (req, res) => {
 // 관리자 푸시 구독 등록
 app.post('/api/admin/push/subscribe', async (req, res) => {
     try {
-        const { username, subscription, user_agent, platform, device_label, currentUser } = req.body;
+        const { username, subscription, user_agent, platform, device_label, replaced_endpoint, currentUser } = req.body;
         if (!username) {
             return res.status(400).json({ message: 'username이 필요합니다.' });
         }
@@ -2748,6 +2758,9 @@ app.post('/api/admin/push/subscribe', async (req, res) => {
             platform,
             deviceLabel: device_label
         });
+        if (replaced_endpoint && replaced_endpoint !== subscription.endpoint) {
+            await adminPushSubscriptionsDB.deactivateSubscription(username, replaced_endpoint);
+        }
         res.json({ success: true, subscription: saved });
     } catch (error) {
         console.error('[API] 관리자 푸시 구독 저장 오류:', error);

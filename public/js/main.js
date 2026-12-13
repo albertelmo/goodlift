@@ -1274,19 +1274,22 @@ async function ensureAdminPushSubscription() {
     if (!keyRes.ok || !keyData.publicKey) {
         throw new Error(keyData.message || 'VAPID 키를 불러오지 못했습니다.');
     }
-    let subscription = await reg.pushManager.getSubscription();
-    if (!subscription) {
-        subscription = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
-        });
+    const previous = await reg.pushManager.getSubscription();
+    const replacedEndpoint = previous?.endpoint || null;
+    if (previous) {
+        await previous.unsubscribe();
     }
+    const subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+    });
     const { deviceLabelInput } = getAdminPushElements();
     const deviceLabel = deviceLabelInput?.value?.trim() || null;
     const payload = {
         username,
         currentUser,
         subscription,
+        replaced_endpoint: replacedEndpoint,
         user_agent: navigator.userAgent,
         platform: navigator.platform || null,
         device_label: deviceLabel
