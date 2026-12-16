@@ -395,6 +395,40 @@ app.delete(`${basePath}/all`, async (req, res) => {
     }
 });
 
+// 계좌이체 입금 확인 API (su만)
+app.patch(`${basePath}/:id/transfer-confirm`, async (req, res) => {
+    try {
+        const id = parseInt(req.params.id);
+        if (isNaN(id)) {
+            return res.status(400).json({ message: '올바른 매출 ID를 입력해주세요.' });
+        }
+        const { currentUser, confirmed } = req.body;
+        let accounts = [];
+        if (fs.existsSync(DATA_PATH)) {
+            const raw = fs.readFileSync(DATA_PATH, 'utf-8');
+            if (raw) accounts = JSON.parse(raw);
+        }
+        const currentUserAccount = accounts.find(acc => acc.username === currentUser);
+        if (!currentUserAccount || currentUserAccount.role !== 'su') {
+            return res.status(403).json({ message: '슈퍼관리자만 입금을 확인할 수 있습니다.' });
+        }
+        const sale = await db.setTransferConfirmed(id, confirmed === true, currentUser);
+        res.json({
+            message: sale.transferConfirmed ? '입금을 확인했습니다.' : '입금 확인을 해제했습니다.',
+            sale
+        });
+    } catch (error) {
+        console.error('[API] 계좌이체 입금 확인 오류:', error);
+        if (error.message === '매출 내역을 찾을 수 없습니다.') {
+            res.status(404).json({ message: error.message });
+        } else if (error.message === '계좌이체 매출만 입금 확인할 수 있습니다.') {
+            res.status(400).json({ message: error.message });
+        } else {
+            res.status(500).json({ message: '입금 확인 처리에 실패했습니다.' });
+        }
+    }
+});
+
 // 매출 내역 수정 API
 app.patch(`${basePath}/:id`, async (req, res) => {
     try {

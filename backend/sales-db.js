@@ -7,6 +7,17 @@ const pool = new Pool({
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
 });
 
+function normalizeSaleDate(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.split('T')[0];
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 // 매출 테이블 생성
 const createSalesTable = async () => {
   try {
@@ -170,9 +181,9 @@ const createSalesIndexes = async () => {
 const addSale = async (saleData) => {
   try {
     const query = `
-      INSERT INTO sales (date, member_name, is_new, membership, payment_method, amount, notes)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id, date, member_name, is_new, membership, payment_method, amount, notes, created_at, updated_at
+      INSERT INTO sales (date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING id, date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed, transfer_confirmed_by, transfer_confirmed_at, created_at, updated_at
     `;
     const values = [
       saleData.date,
@@ -181,7 +192,8 @@ const addSale = async (saleData) => {
       saleData.membership || null,
       saleData.paymentMethod || null,
       saleData.amount,
-      saleData.notes || null
+      saleData.notes || null,
+      saleData.paymentMethod === '계좌이체' ? false : null
     ];
     
     const result = await pool.query(query, values);
@@ -208,6 +220,9 @@ const addSale = async (saleData) => {
       isNew: row.is_new,
       membership: row.membership || null,
       paymentMethod: row.payment_method || null,
+      transferConfirmed: row.transfer_confirmed === true ? true : row.transfer_confirmed === false ? false : null,
+      transferConfirmedBy: row.transfer_confirmed_by || null,
+      transferConfirmedAt: row.transfer_confirmed_at || null,
       amount: row.amount,
       notes: row.notes || null,
       createdAt: row.created_at,
@@ -223,7 +238,7 @@ const addSale = async (saleData) => {
 const getSales = async (filters = {}) => {
   try {
     let query = `
-      SELECT id, date, member_name, is_new, membership, payment_method, amount, notes, created_at, updated_at
+      SELECT id, date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed, transfer_confirmed_by, transfer_confirmed_at, created_at, updated_at
       FROM sales
     `;
     const params = [];
@@ -309,6 +324,9 @@ const getSales = async (filters = {}) => {
         isNew: row.is_new,
         membership: row.membership || null,
         paymentMethod: row.payment_method || null,
+        transferConfirmed: row.transfer_confirmed === true ? true : row.transfer_confirmed === false ? false : null,
+        transferConfirmedBy: row.transfer_confirmed_by || null,
+        transferConfirmedAt: row.transfer_confirmed_at || null,
         amount: row.amount,
         notes: row.notes || null,
         createdAt: row.created_at,
@@ -356,6 +374,28 @@ const updateSale = async (id, saleData) => {
       updates.push(`notes = $${paramIndex++}`);
       values.push(saleData.notes || null);
     }
+
+    const current = await getSaleById(id);
+    if (!current) {
+      throw new Error('매출 내역을 찾을 수 없습니다.');
+    }
+    const nextPayment = saleData.paymentMethod !== undefined ? (saleData.paymentMethod || null) : current.paymentMethod;
+    const nextDate = saleData.date !== undefined ? normalizeSaleDate(saleData.date) : normalizeSaleDate(current.date);
+    const nextMember = saleData.memberName !== undefined ? saleData.memberName : current.memberName;
+    const nextAmount = saleData.amount !== undefined ? Number(saleData.amount) : Number(current.amount);
+    const transferIdentityChanged = nextPayment !== (current.paymentMethod || null)
+      || nextDate !== normalizeSaleDate(current.date)
+      || nextMember !== current.memberName
+      || nextAmount !== Number(current.amount);
+    if (nextPayment !== '계좌이체') {
+      updates.push('transfer_confirmed = NULL');
+      updates.push('transfer_confirmed_by = NULL');
+      updates.push('transfer_confirmed_at = NULL');
+    } else if (transferIdentityChanged) {
+      updates.push('transfer_confirmed = false');
+      updates.push('transfer_confirmed_by = NULL');
+      updates.push('transfer_confirmed_at = NULL');
+    }
     
     if (updates.length === 0) {
       throw new Error('수정할 필드가 없습니다.');
@@ -368,7 +408,7 @@ const updateSale = async (id, saleData) => {
       UPDATE sales 
       SET ${updates.join(', ')}
       WHERE id = $${paramIndex}
-      RETURNING id, date, member_name, is_new, membership, payment_method, amount, notes, created_at, updated_at
+      RETURNING id, date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed, transfer_confirmed_by, transfer_confirmed_at, created_at, updated_at
     `;
     
     const result = await pool.query(query, values);
@@ -399,6 +439,9 @@ const updateSale = async (id, saleData) => {
       isNew: row.is_new,
       membership: row.membership || null,
       paymentMethod: row.payment_method || null,
+      transferConfirmed: row.transfer_confirmed === true ? true : row.transfer_confirmed === false ? false : null,
+      transferConfirmedBy: row.transfer_confirmed_by || null,
+      transferConfirmedAt: row.transfer_confirmed_at || null,
       amount: row.amount,
       notes: row.notes || null,
       createdAt: row.created_at,
@@ -446,7 +489,7 @@ const deleteAllSales = async () => {
 const getSaleById = async (id) => {
   try {
     const query = `
-      SELECT id, date, member_name, is_new, membership, payment_method, amount, notes, created_at, updated_at
+      SELECT id, date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed, transfer_confirmed_by, transfer_confirmed_at, created_at, updated_at
       FROM sales 
       WHERE id = $1
     `;
@@ -464,6 +507,9 @@ const getSaleById = async (id) => {
       isNew: row.is_new,
       membership: row.membership || null,
       paymentMethod: row.payment_method || null,
+      transferConfirmed: row.transfer_confirmed === true ? true : row.transfer_confirmed === false ? false : null,
+      transferConfirmedBy: row.transfer_confirmed_by || null,
+      transferConfirmedAt: row.transfer_confirmed_at || null,
       amount: row.amount,
       notes: row.notes || null,
       createdAt: row.created_at,
@@ -476,10 +522,73 @@ const getSaleById = async (id) => {
 };
 
 // 데이터베이스 초기화
+const migrateSalesTransferConfirm = async () => {
+  await pool.query(`ALTER TABLE sales ADD COLUMN IF NOT EXISTS transfer_confirmed BOOLEAN`);
+  await pool.query(`ALTER TABLE sales ADD COLUMN IF NOT EXISTS transfer_confirmed_by TEXT`);
+  await pool.query(`ALTER TABLE sales ADD COLUMN IF NOT EXISTS transfer_confirmed_at TIMESTAMP`);
+  await pool.query(`
+    UPDATE sales
+    SET transfer_confirmed = true
+    WHERE payment_method = '계좌이체' AND transfer_confirmed IS NULL
+  `);
+};
+
+const setTransferConfirmed = async (id, confirmed, username) => {
+  const current = await getSaleById(id);
+  if (!current) {
+    throw new Error('매출 내역을 찾을 수 없습니다.');
+  }
+  if (current.paymentMethod !== '계좌이체') {
+    throw new Error('계좌이체 매출만 입금 확인할 수 있습니다.');
+  }
+  const query = confirmed
+    ? `
+      UPDATE sales
+      SET transfer_confirmed = true,
+          transfer_confirmed_by = $2,
+          transfer_confirmed_at = CURRENT_TIMESTAMP,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1
+      RETURNING id, date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed, transfer_confirmed_by, transfer_confirmed_at, created_at, updated_at
+    `
+    : `
+      UPDATE sales
+      SET transfer_confirmed = false,
+          transfer_confirmed_by = NULL,
+          transfer_confirmed_at = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1
+      RETURNING id, date, member_name, is_new, membership, payment_method, amount, notes, transfer_confirmed, transfer_confirmed_by, transfer_confirmed_at, created_at, updated_at
+    `;
+  const values = confirmed ? [id, username] : [id];
+  const result = await pool.query(query, values);
+  const row = result.rows[0];
+  return {
+    id: row.id,
+    date: normalizeSaleDate(row.date),
+    memberName: row.member_name,
+    isNew: row.is_new,
+    membership: row.membership || null,
+    paymentMethod: row.payment_method || null,
+    transferConfirmed: row.transfer_confirmed === true,
+    transferConfirmedBy: row.transfer_confirmed_by || null,
+    transferConfirmedAt: row.transfer_confirmed_at || null,
+    amount: row.amount,
+    notes: row.notes || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+};
+
 const initializeDatabase = async () => {
   try {
     await createSalesTable();
     await createSalesIndexes();
+    await runMigration(
+      'add_sales_transfer_confirm_20261216',
+      '매출 계좌이체 입금 확인',
+      migrateSalesTransferConfirm
+    );
     console.log('[PostgreSQL] 매출 데이터베이스 초기화 완료');
   } catch (error) {
     console.error('[PostgreSQL] 매출 데이터베이스 초기화 오류:', error);
@@ -520,5 +629,6 @@ module.exports = {
   updateSale,
   deleteSale,
   deleteAllSales,
-  getSaleById
+  getSaleById,
+  setTransferConfirmed
 };

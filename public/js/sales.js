@@ -67,13 +67,43 @@ function extractSessionCount(membership) {
 // 결제방법별 색상 반환
 function getPaymentMethodColor(paymentMethod) {
   const colors = {
-    '카드': '#1976d2',      // 파란색
-    '계좌이체': '#4caf50',   // 초록색
-    '현금': '#ff9800',      // 주황색
-    '매니저': '#9c27b0',    // 보라색
-    '환불': '#d32f2f'       // 빨간색
+    '카드': '#1976d2',
+    '계좌이체': '#4caf50',
+    '현금': '#ff9800',
+    '매니저': '#9c27b0',
+    '환불': '#f44336'
   };
-  return colors[paymentMethod] || '#495057'; // 기본값: 회색
+  return colors[paymentMethod] || '#495057';
+}
+
+function isTransferConfirmed(sale) {
+  return sale?.transferConfirmed === true;
+}
+
+function formatTransferConfirmedAt(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
+
+function renderPaymentMethodCell(sale) {
+  const method = sale.paymentMethod || '';
+  if (method !== '계좌이체') {
+    return `<td style="padding:5px 6px;white-space:nowrap;color:${getPaymentMethodColor(method)};font-weight:600;font-size:0.8rem;">${escapeHtml(method)}</td>`;
+  }
+  const confirmed = isTransferConfirmed(sale);
+  const color = confirmed ? '#2e7d32' : '#e65100';
+  const mark = confirmed ? '✓' : '●';
+  let title = confirmed ? '입금 확인' : '입금 미확인';
+  const confirmedAt = formatTransferConfirmedAt(sale.transferConfirmedAt);
+  if (confirmed && confirmedAt) title += ` ${confirmedAt}`;
+  return `<td style="padding:5px 6px;white-space:nowrap;color:${color};font-weight:600;font-size:0.8rem;" title="${escapeHtml(title)}">${escapeHtml(method)} ${mark}</td>`;
 }
 
 // 금액 입력 필드 포맷팅 함수 (천 단위 구분자 추가, 마이너스 허용)
@@ -543,6 +573,9 @@ async function loadMonthDetail(root, yearMonth) {
           isNew: r.isNew,
           membership: r.membership || '',
           paymentMethod: r.paymentMethod || '',
+          transferConfirmed: r.transferConfirmed === true,
+          transferConfirmedBy: r.transferConfirmedBy || '',
+          transferConfirmedAt: r.transferConfirmedAt || '',
           amount: r.amount,
           notes: r.notes || ''
         });
@@ -553,7 +586,7 @@ async function loadMonthDetail(root, yearMonth) {
             <td style="padding:5px 6px;white-space:nowrap;color:#212529;font-weight:500;font-size:0.8rem;">${escapeHtml(r.memberName || '')}</td>
             <td style="padding:5px 6px;text-align:center;white-space:nowrap;color:#28a745;font-weight:600;font-size:0.8rem;">${escapeHtml(isNewText)}</td>
             <td style="padding:5px 6px;color:#495057;font-size:0.8rem;">${escapeHtml(r.membership || '')}</td>
-            <td style="padding:5px 6px;white-space:nowrap;color:${getPaymentMethodColor(r.paymentMethod)};font-weight:600;font-size:0.8rem;">${escapeHtml(r.paymentMethod || '')}</td>
+            ${renderPaymentMethodCell(r)}
             <td style="padding:5px 6px;text-align:right;white-space:nowrap;font-weight:600;color:${r.amount < 0 ? '#dc3545' : '#212529'};font-size:0.8rem;">
               ${r.amount < 0 ? '-' : ''}${formatNumber(Math.abs(r.amount))}원
             </td>
@@ -882,6 +915,9 @@ async function loadSearchResults(root, data, startDate, endDate, memberName, isA
         isNew: r.isNew,
         membership: r.membership || '',
         paymentMethod: r.paymentMethod || '',
+        transferConfirmed: r.transferConfirmed === true,
+        transferConfirmedBy: r.transferConfirmedBy || '',
+        transferConfirmedAt: r.transferConfirmedAt || '',
         amount: r.amount,
         notes: r.notes || ''
       });
@@ -893,7 +929,7 @@ async function loadSearchResults(root, data, startDate, endDate, memberName, isA
           <td style="padding:5px 6px;white-space:nowrap;color:#212529;font-weight:500;font-size:0.8rem;">${escapeHtml(r.memberName || '')}</td>
           <td style="padding:5px 6px;text-align:center;white-space:nowrap;color:#28a745;font-weight:600;font-size:0.8rem;">${escapeHtml(isNewText)}</td>
           <td style="padding:5px 6px;color:#495057;font-size:0.8rem;">${escapeHtml(r.membership || '')}</td>
-          <td style="padding:5px 6px;white-space:nowrap;color:${getPaymentMethodColor(r.paymentMethod)};font-weight:600;font-size:0.8rem;">${escapeHtml(r.paymentMethod || '')}</td>
+          ${renderPaymentMethodCell(r)}
           <td style="padding:5px 6px;text-align:right;white-space:nowrap;font-weight:600;color:${r.amount < 0 ? '#dc3545' : '#212529'};font-size:0.8rem;">
             ${r.amount < 0 ? '-' : ''}${formatNumber(Math.abs(r.amount))}원
           </td>
@@ -1025,6 +1061,36 @@ async function showManagerDetailModal(root, yearMonth, managerPaymentTotal) {
   };
 }
 
+function syncTransferConfirmControls(saleData) {
+  const statusEl = document.getElementById('sales-edit-transfer-status');
+  const confirmBtn = document.getElementById('sales-edit-transfer-confirm-btn');
+  const form = document.getElementById('sales-edit-form');
+  if (!statusEl || !confirmBtn || !form) return;
+  const isTransfer = saleData?.paymentMethod === '계좌이체';
+  const confirmed = isTransferConfirmed(saleData);
+  form.dataset.transferConfirmed = confirmed ? 'true' : 'false';
+  if (!isTransfer) {
+    statusEl.style.display = 'none';
+    statusEl.textContent = '';
+    confirmBtn.style.display = 'none';
+    return;
+  }
+  statusEl.style.display = 'block';
+  if (confirmed) {
+    const when = formatTransferConfirmedAt(saleData.transferConfirmedAt);
+    statusEl.style.color = '#2e7d32';
+    statusEl.textContent = when ? `입금 확인 ✓ ${when}` : '입금 확인 ✓';
+    confirmBtn.textContent = '확인 해제';
+    confirmBtn.style.background = '#757575';
+  } else {
+    statusEl.style.color = '#e65100';
+    statusEl.textContent = '입금 미확인 ●';
+    confirmBtn.textContent = '입금 확인';
+    confirmBtn.style.background = '#e65100';
+  }
+  confirmBtn.style.display = localStorage.getItem('role') === 'su' ? 'inline-block' : 'none';
+}
+
 // 매출 수정 모달 열기
 function openSalesEditModal(root, saleData) {
   editModalRoot = root;
@@ -1071,6 +1137,7 @@ function openSalesEditModal(root, saleData) {
   
   // ID 저장
   form.dataset.saleId = saleData.id;
+  syncTransferConfirmControls(saleData);
   
   resultEl.textContent = '';
   resultEl.style.color = '';
@@ -1207,6 +1274,43 @@ function setupEditModal(root) {
       console.error('[Sales] 삭제 오류:', error);
     }
   };
+
+  const confirmBtn = document.getElementById('sales-edit-transfer-confirm-btn');
+  if (confirmBtn) {
+    confirmBtn.onclick = async () => {
+      const saleId = parseInt(form.dataset.saleId);
+      if (!saleId || !editModalRoot) return;
+      const nextConfirmed = form.dataset.transferConfirmed !== 'true';
+      confirmBtn.disabled = true;
+      try {
+        const res = await fetch(`${apiFor(editModalRoot)}/${saleId}/transfer-confirm`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            currentUser: localStorage.getItem('username'),
+            confirmed: nextConfirmed
+          })
+        });
+        const result = await res.json();
+        if (!res.ok) {
+          resultEl.style.color = '#dc3545';
+          resultEl.textContent = result.message || '입금 확인에 실패했습니다.';
+          return;
+        }
+        syncTransferConfirmControls(result.sale);
+        resultEl.style.color = '#2e7d32';
+        resultEl.textContent = result.message || '';
+        loadMonthDetail(editModalRoot, stateFor(editModalRoot).yearMonth);
+      } catch (error) {
+        resultEl.style.color = '#dc3545';
+        resultEl.textContent = '입금 확인 중 오류가 발생했습니다.';
+        console.error('[Sales] 입금 확인 오류:', error);
+      } finally {
+        confirmBtn.disabled = false;
+      }
+    };
+  }
 }
 
 let addModalRoot = null;
